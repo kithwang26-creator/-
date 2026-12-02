@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>규칙 vs AI</title>
+<style>
+:root{
+  --bg:#ffffff;--panel:#f4f5fa;--ink:#1f2a4d;--sub:#8b93a8;--line:#dfe2ec;
+  --rule:#33527f;--ai:#0b8a8a;--bad:#d9534f;--ok:#2f9e6b;--warn:#c98a14;--zone:#efe6d2;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#10172a;--panel:#18213a;--ink:#e9edf7;--sub:#8e98b3;--line:#2a3555;--rule:#7ea3da;--ai:#39c2c2;--bad:#ef7470;--ok:#55c48f;--warn:#e4ab3c;--zone:#3b3524}
+}
+:root[data-theme="dark"]{--bg:#10172a;--panel:#18213a;--ink:#e9edf7;--sub:#8e98b3;--line:#2a3555;--rule:#7ea3da;--ai:#39c2c2;--bad:#ef7470;--ok:#55c48f;--warn:#e4ab3c;--zone:#3b3524}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:28px 18px 28px}
+main{max-width:960px;margin:0 auto}
+header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+header h1{margin:0;font-size:clamp(28px,6vw,44px);font-weight:900;letter-spacing:-.03em}
+.ic{display:inline-block;vertical-align:middle;flex:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;min-width:0}
+.ph{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;margin-bottom:10px}
+.ph .tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+button{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+button:hover{border-color:var(--ai)}
+button[aria-pressed="true"]{border-color:var(--ink);background:var(--panel);box-shadow:inset 0 0 0 1px var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
+svg.chart{width:100%;height:auto;display:block}
+svg.chart text{fill:var(--sub);font-size:13px;font-family:inherit}
+svg.chart text.num{font-weight:800;font-size:15px}
+svg .pt{cursor:pointer}
+.slide{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.slide .v{font-size:36px;font-weight:900;min-width:64px;letter-spacing:-.02em}
+input[type=range]{flex:1;accent-color:var(--ai);height:28px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border:2.5px solid var(--line);border-radius:14px;padding:12px 8px 12px;text-align:center;background:var(--bg)}
+.tile .who{display:flex;justify-content:center;opacity:.85}
+.tile .res{display:flex;justify-content:center;margin:8px 0 4px}
+.tile .word{font-weight:800;font-size:17px}
+.tile.warn{border-color:var(--bad)} .tile.ok{border-color:var(--ok)} .tile.unk{border-color:var(--warn)}
+.brow{display:flex;align-items:center;gap:10px;margin:10px 0}
+.bar{flex:1;height:18px;border-radius:9px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%}
+.pct{font-weight:800;font-size:20px;min-width:60px;text-align:right}
+.ppl{display:flex;align-items:center;gap:4px;margin:2px 0 14px 34px;flex-wrap:wrap}
+.ppl .off{opacity:.25}
+.cnt{margin-left:8px;font-weight:800;color:var(--sub);font-size:15px}
+.cur{font-weight:800;font-size:18px;min-width:34px;text-align:right}
+header .sub{margin:6px 0 0;color:var(--sub);font-size:clamp(14px,2.6vw,17px)}
+.cap{margin:-4px 0 10px;color:var(--sub);font-size:14px;line-height:1.5}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--sub)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.tile .nm{font-weight:700;font-size:14px;margin-top:6px}
+.tile .sb{color:var(--sub);font-size:12.5px;margin-top:2px;min-height:18px}
+.ltxt{margin-top:8px;font-size:14px;line-height:1.7}
+.ltxt b{font-weight:800}
+.hint{margin:4px 0 0;color:var(--sub);font-size:13px;line-height:1.5}
+.num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:800}
+.take{margin-top:16px;background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 18px;font-weight:800;font-size:clamp(15px,3vw,19px);text-align:center}
+footer{margin-top:18px;color:var(--sub);font-size:12px;display:flex;gap:6px;align-items:center}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-heart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></g></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></g></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></g></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></g></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></g></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></g></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></g></symbol>
+<symbol id="i-ruler" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></g></symbol>
+<symbol id="i-act" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></g></symbol>
+<symbol id="i-bars" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></g></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></g></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></g></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></g></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></g></symbol>
+</defs>
+</svg>
+
+<main>
+  <header>
+    <span style="color:var(--ink)" id="hd"></span>
+    <div><h1>규칙 vs AI</h1>
+    <p class="sub">사람이 정한 기준(DX)과 데이터에서 배운 기준(AX), 같은 환자를 어떻게 다르게 볼까?</p></div>
+  </header>
+
+  <div class="grid">
+    <section class="panel" aria-label="데이터">
+      <div class="ph"><span class="num">1</span><span data-ic="i-db" data-s="24"></span>학습 데이터
+        <span class="tools">
+          <button id="mN" aria-pressed="true" title="정상 점 추가" aria-label="정상 점 추가"></button>
+          <button id="mM" aria-pressed="false" title="심근경색 점 추가" aria-label="심근경색 점 추가"></button>
+          <button id="reset" title="처음으로" aria-label="처음 데이터로 되돌리기"></button>
+        </span>
+      </div>
+      <p class="cap">정답이 달린 과거 환자 데이터입니다. 위 버튼으로 종류를 고르고 빈 곳을 누르면 추가, 점을 누르면 삭제됩니다.</p>
+      <svg class="chart" id="chart" viewBox="0 0 700 190" role="img" aria-label="학습 데이터와 기준선"></svg>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="panel" aria-label="학습">
+      <div class="ph"><span class="num">2</span><span data-ic="i-cpu" data-s="24"></span>기준값 학습
+        <span class="tools"><span class="cur" id="cur"></span><button id="play" title="재생" aria-label="학습 과정 재생"></button></span>
+      </div>
+      <p class="cap">0.0~5.0 기준값을 하나씩 시험해 정확도가 가장 높은 값을 고릅니다. ▶ 버튼으로 과정을 볼 수 있어요.</p>
+      <svg class="chart" id="curve" viewBox="0 0 700 190" role="img" aria-label="기준값별 정확도"></svg>
+      <div class="ltxt" id="ltxt"></div>
+    </section>
+
+    <section class="panel" aria-label="판단">
+      <div class="ph"><span class="num">3</span><span data-ic="i-act" data-s="24"></span>새 환자 판단</div>
+      <p class="cap">새 환자의 심전도 ST 높이를 움직여 보세요. 2.0 근처와 4.0 이상을 비교해 보면 좋습니다.</p>
+      <div class="slide">
+        <span class="v" id="stv">2.0</span>
+        <input type="range" id="st" min="0" max="5" step="0.1" value="2.0" aria-label="새 환자의 ST 높이">
+      </div>
+      <div class="tiles" aria-live="polite">
+        <div class="tile" id="r1"></div>
+        <div class="tile" id="r2"></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="성적">
+      <div class="ph"><span class="num">4</span><span data-ic="i-bars" data-s="24"></span>성적 비교</div>
+      <p class="cap">같은 학습 데이터를 두 방식으로 판정한 결과입니다. 사람 아이콘은 실제 심근경색 환자입니다.</p>
+      <div id="score"></div>
+      <p class="hint">AI의 정확도는 이미 본 데이터로 잰 값이라, 새 환자에게도 통한다는 보장은 아닙니다. 그래서 외부검증이 필요합니다.</p>
+    </section>
+  </div>
+
+  <div class="take">DX로 축적한 데이터를 바탕으로, AX는 판단 기준을 스스로 학습한다</div>
+  <footer><span data-ic="i-help" data-s="14"></span>교육용 예시 · 진단 목적 아님</footer>
+</main>
+
+<script>
+const ORIGINAL=[[0.5,0],[0.8,0],[1.0,0],[1.2,0],[1.4,0],[1.6,1],[1.9,1],[2.2,1],[2.8,1],[3.5,1]];
+const RULE_T=3.0;
+let data=ORIGINAL.map(d=>d.slice()), mode=0, playing=false, upto=50, timer=null;
+
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const ic=(id,s,color,st='')=>`<svg class="ic" width="${s}" height="${s}" style="color:${color};${st}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const uic=(id,x,y,s,color)=>`<use href="#${id}" x="${x}" y="${y}" width="${s}" height="${s}" style="color:${color}"/>`;
+const X=v=>44+v/5*630;
+const pct=v=>Math.round(v*100);
+
+function accuracy(t,d){if(!d.length)return 0;let c=0;for(const [st,a] of d){if((st>=t?1:0)===a)c++}return c/d.length}
+function learn(d,last=50){let bt=0,ba=-1;for(let i=0;i<=last;i++){const t=i/10,a=accuracy(t,d);if(a>ba){bt=t;ba=a}}return [bt,ba]}
+
+function flag(x,icon,color,text,left){
+  const line=`<line x1="${x}" y1="34" x2="${x}" y2="150" stroke="${color}" stroke-width="3" ${icon==='i-ruler'?'stroke-dasharray="7 5"':''}/>`;
+  const ix=left?x-24:x+6, tx=left?x-28:x+30, anc=left?'end':'start';
+  return line+uic(icon,ix,6,20,color)+`<text class="num" x="${tx}" y="22" text-anchor="${anc}" style="fill:${color}">${text}</text>`;
+}
+
+function drawChart(){
+  const [t]=learn(data), x=parseFloat($("st").value);
+  const mx=data.length?Math.max(...data.map(d=>d[0])):0;
+  let s='';
+  if(data.length&&X(5)-X(mx)>34){
+    s+=`<rect x="${X(mx)}" y="34" width="${X(5)-X(mx)}" height="116" rx="8" fill="${css('--zone')}"/>`;
+    s+=uic('i-help',(X(mx)+X(5))/2-13,78,26,css('--warn'));
+  }
+  s+=uic('i-check',10,60,22,css('--ok'))+uic('i-heart',10,104,22,css('--bad'));
+  s+=`<line x1="44" y1="150" x2="674" y2="150" stroke="${css('--line')}" stroke-width="2"/>`;
+  for(let v=0;v<=5;v++)s+=`<text x="${X(v)}" y="172" text-anchor="middle">${v}</text>`;
+  const aiLeft=t<RULE_T;
+  s+=flag(X(RULE_T),'i-ruler',css('--rule'),RULE_T.toFixed(1),!aiLeft);
+  if(data.length)s+=flag(X(t),'i-cpu',css('--ai'),t.toFixed(1),aiLeft);
+  data.forEach(([v,a],i)=>{
+    s+=`<circle class="pt" data-i="${i}" cx="${X(v)}" cy="${a?115:71}" r="10" fill="${a?css('--bad'):css('--ok')}"><title>${v.toFixed(1)}</title></circle>`;
+  });
+  s+=`<path d="M${X(x)} 152 l-9 14 h18z" fill="${css('--ink')}" pointer-events="none"/>`;
+  $("chart").innerHTML=s;
+}
+
+function drawCurve(){
+  const best=learn(data,upto), Y=a=>130-a*100;
+  let s=`<text x="38" y="34" text-anchor="end">100</text><text x="38" y="134" text-anchor="end">0</text>`;
+  s+=`<line x1="44" y1="130" x2="674" y2="130" stroke="${css('--line')}" stroke-width="2"/><line x1="44" y1="30" x2="674" y2="30" stroke="${css('--line')}" stroke-dasharray="3 5"/>`;
+  for(let v=0;v<=5;v++)s+=`<text x="${X(v)}" y="152" text-anchor="middle">${v}</text>`;
+  let d='';for(let i=0;i<=upto;i++)d+=(i?'L':'M')+X(i/10)+' '+Y(accuracy(i/10,data));
+  s+=`<path d="${d}" fill="none" stroke="${css('--sub')}" stroke-width="3" stroke-linejoin="round"/>`;
+  if(data.length){
+    const ra=accuracy(RULE_T,data);
+    s+=`<circle cx="${X(RULE_T)}" cy="${Y(ra)}" r="8" fill="${css('--rule')}"/>`+uic('i-ruler',X(RULE_T)-10,Y(ra)-34,20,css('--rule'));
+    s+=`<circle cx="${X(best[0])}" cy="${Y(best[1])}" r="9" fill="${css('--ai')}"/>`+uic('i-cpu',X(best[0])-10,Y(best[1])-34,20,css('--ai'));
+  }
+  if(playing)s+=`<line x1="${X(upto/10)}" y1="30" x2="${X(upto/10)}" y2="130" stroke="${css('--ai')}" stroke-width="2" stroke-dasharray="3 4"/>`;
+  $("curve").innerHTML=s;
+  $("cur").textContent=playing?(upto/10).toFixed(1):'';
+  $("ltxt").innerHTML=!data.length?'':playing
+    ?`${ic('i-cpu',18,css('--ai'))} 기준값 <b>${(upto/10).toFixed(1)}</b> 시험 중 · 정확도 <b>${pct(accuracy(upto/10,data))}%</b> · 지금까지 최고 <b>${best[0].toFixed(1)}</b> (${pct(best[1])}%)`
+    :`${ic('i-cpu',18,css('--ai'))} AI가 고른 기준값 <b style="color:${css('--ai')}">${best[0].toFixed(1)}</b> · 정확도 <b>${pct(best[1])}%</b><br>${ic('i-ruler',18,css('--rule'))} 사람이 정한 기준 <b style="color:${css('--rule')}">${RULE_T.toFixed(1)}</b> · 정확도 <b>${pct(accuracy(RULE_T,data))}%</b>`;
+  $("cur").style.color=css('--ai');
+}
+
+function tile(el,who,color,kind,name,sub){
+  const m={ok:['i-check','var(--ok)','정상'],warn:['i-warn','var(--bad)','경고'],unk:['i-help','var(--warn)','판단 불가']}[kind];
+  el.className='tile '+kind;
+  el.innerHTML=`<div class="who">${ic(who,24,color)}</div><div class="nm" style="color:${color}">${name}</div><div class="res">${ic(m[0],56,m[1])}</div><div class="word">${m[2]}</div><div class="sb">${sub}</div>`;
+}
+function drawResults(){
+  const [t]=learn(data), x=parseFloat($("st").value);
+  const mx=data.length?Math.max(...data.map(d=>d[0])):0;
+  $("stv").textContent=x.toFixed(1);
+  tile($("r1"),'i-ruler',css('--rule'),x>=RULE_T?'warn':'ok','규칙 기반 (DX)',`사람이 정한 기준 ${RULE_T.toFixed(1)}`);
+  const unk=!data.length||x>mx;
+  tile($("r2"),'i-cpu',css('--ai'),unk?'unk':(x>=t?'warn':'ok'),'AI 학습 (AX)',
+    !data.length?'학습 데이터 없음':unk?`학습 데이터 최댓값 ${mx.toFixed(1)} 초과`:`학습한 기준 ${t.toFixed(1)}`);
+}
+
+function drawScore(){
+  const [t]=learn(data);
+  const sick=data.filter(d=>d[1]);
+  const row=(icon,color,thr,name)=>{
+    const acc=pct(accuracy(thr,data)), caught=sick.filter(d=>d[0]>=thr).length;
+    let ppl='';
+    sick.forEach(d=>{ppl+=`<span class="${d[0]>=thr?'':'off'}">${ic('i-user',26,d[0]>=thr?color:css('--sub'))}</span>`});
+    return `<div style="font-weight:700;font-size:14px;color:${color}">${name}</div>
+    <div class="brow">${ic(icon,26,color)}<div class="bar"><i style="width:${acc}%;background:${color}"></i></div><div class="pct">${acc}%</div></div>
+    <div class="ppl">${ppl}<span class="cnt">환자 ${sick.length}명 중 ${caught}명 발견</span></div>`;
+  };
+  $("score").innerHTML=row('i-ruler',css('--rule'),RULE_T,'규칙 기반 · 정확도')+row('i-cpu',css('--ai'),data.length?t:0,'AI 학습 · 정확도');
+}
+
+function drawTools(){
+  $("mN").innerHTML=ic('i-check',22,css('--ok'));
+  $("mM").innerHTML=ic('i-heart',22,css('--bad'));
+  $("mN").setAttribute('aria-pressed',mode===0);
+  $("mM").setAttribute('aria-pressed',mode===1);
+  $("reset").innerHTML=ic('i-reset',20,css('--ink'));
+  $("play").innerHTML=ic(playing?'i-pause':'i-play',20,css('--ai'));
+  document.querySelectorAll('[data-ic]').forEach(e=>{e.innerHTML=ic(e.dataset.ic,+e.dataset.s,e.closest('footer')?css('--sub'):css('--ink'))});
+  $("legend").innerHTML=`<span>${ic('i-check',16,css('--ok'))}정상</span><span>${ic('i-heart',16,css('--bad'))}심근경색</span><span>${ic('i-ruler',16,css('--rule'))}규칙 기준</span><span>${ic('i-cpu',16,css('--ai'))}AI 기준</span><span>${ic('i-help',16,css('--warn'))}배운 적 없는 범위</span>`;
+  $("hd").innerHTML=ic('i-heart',44,css('--ai'))+ic('i-arrow',22,css('--sub'),'margin:0 4px')+ic('i-cpu',44,css('--ink'));
+}
+
+function drawAll(){drawTools();drawChart();drawCurve();drawResults();drawScore()}
+
+$("chart").addEventListener("click",e=>{
+  const c=e.target.closest("circle.pt");
+  if(c){data.splice(+c.dataset.i,1);drawAll();return}
+  const r=$("chart").getBoundingClientRect();
+  let v=Math.round(((e.clientX-r.left)/r.width*700-44)/630*5*10)/10;
+  data.push([Math.min(5,Math.max(0,v)),mode]);drawAll();
+});
+$("mN").onclick=()=>{mode=0;drawTools()};
+$("mM").onclick=()=>{mode=1;drawTools()};
+$("st").addEventListener("input",()=>{drawChart();drawResults()});
+$("reset").onclick=()=>{data=ORIGINAL.map(d=>d.slice());stop();drawAll()};
+function stop(){clearInterval(timer);playing=false;upto=50}
+$("play").onclick=()=>{
+  if(playing){stop();drawAll();return}
+  playing=true;upto=0;drawAll();
+  timer=setInterval(()=>{upto++;if(upto>=50)stop();drawCurve();drawTools()},90);
+};
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",drawAll);
+drawAll();
+</script>
+</body>
+</html>
